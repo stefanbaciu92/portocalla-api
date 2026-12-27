@@ -93,10 +93,13 @@ export const orderUpdate = partial(
     awb: nullableText(50),
     status: nullableText(50),
     courier: nullableText(100),
+    is_Active: flag,
   }),
 );
 
 const page = {
+  // Lets admins list only active (1) or only deleted (0) records
+  is_Active: z.enum(['0', '1']).transform(Number).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 };

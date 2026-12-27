@@ -2,7 +2,6 @@ import { ZodError } from 'zod';
 
 const DATABASE_ERRORS = {
   ER_DUP_ENTRY: [409, 'That value is already in use'],
-  ER_ROW_IS_REFERENCED_2: [409, 'Still in use by other records, so it cannot be deleted'],
   ER_NO_REFERENCED_ROW_2: [400, 'Refers to a record that does not exist'],
 };
 

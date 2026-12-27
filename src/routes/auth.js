@@ -1,12 +1,10 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { query, queryOne } from '../db.js';
 import { HttpError } from '../lib/errors.js';
-import { checkPassword, hashPassword } from '../lib/passwords.js';
+import { checkPassword } from '../lib/passwords.js';
 import * as schemas from '../lib/schemas.js';
 import { createToken } from '../lib/tokens.js';
-import { requireUser } from '../middleware/auth.js';
-import { publicUser } from './users.js';
+import { User } from '../models/user.js';
 
 const router = Router();
 
@@ -24,24 +22,24 @@ const registerLimiter = rateLimit({
   message: { error: 'Too many sign-ups. Try again in 15 minutes.' },
 });
 
+const session = (user) => ({ token: createToken(user), user: User.toPublic(user) });
+
 // Customer sign-up. The account works at once and is never an admin.
 router.post('/register', registerLimiter, async (req, res) => {
-  const { password, ...columns } = schemas.register.parse(req.body);
-  const { insertId } = await query('INSERT INTO `Users` SET ?', [
-    { ...columns, password_hash: await hashPassword(password), is_Admin: 0, is_Active: 1 },
-  ]);
-  const user = await queryOne('SELECT * FROM `Users` WHERE `id` = ?', [insertId]);
-  res.status(201).json({ token: createToken(user), user: publicUser(user) });
+  const input = schemas.register.parse(req.body);
+  const user = await User.create({ ...input, is_Admin: 0, is_Active: 1 });
+  res.status(201).json(session(user));
 });
 
 router.post('/login', loginLimiter, async (req, res) => {
   const { email, password } = schemas.login.parse(req.body);
-  const user = await queryOne('SELECT * FROM `Users` WHERE `email` = ?', [email]);
+  const user = await User.findByEmail(email);
   const valid = await checkPassword(password, user?.password_hash);
   if (!valid || !user.is_Active) throw new HttpError(401, 'Wrong email or password');
-  res.json({ token: createToken(user), user: publicUser(user) });
+  res.json(session(user));
 });
 
-router.get('/me', requireUser, (req, res) => res.json(publicUser(req.user)));
+// Works for guests too, whose role is "guest"
+router.get('/me', (req, res) => res.json(User.toPublic(req.user)));
 
 export default router;
