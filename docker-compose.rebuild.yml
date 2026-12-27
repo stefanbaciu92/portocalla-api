@@ -1,0 +1,46 @@
+# WARNING: this deletes everything in the portocalla database.
+#
+# Rebuild: docker compose -f docker-compose.rebuild.yml up
+# Wipes the database, recreates the tables, adds the two admin users,
+# rebuilds the API image and starts everything.
+name: portocalla-mysql # must match docker-compose.yml, so both use the same database
+
+services:
+  db:
+    extends:
+      file: docker-compose.yml
+      service: db
+
+  # Runs once, then exits. The API waits for it to finish.
+  db-reset:
+    build:
+      context: .
+      target: db-reset
+      no_cache: true
+    # A fresh image on every "up" gives a fresh container, which is what allows
+    # the wipe. Restarting the old container (for example from Docker Desktop)
+    # does not wipe again. See src/scripts/reset-db.js.
+    pull_policy: build
+    container_name: portocalla-db-reset
+    restart: "no"
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    extends:
+      file: docker-compose.yml
+      service: api
+    pull_policy: build
+    depends_on:
+      db-reset:
+        condition: service_completed_successfully
+
+volumes:
+  db_data:
