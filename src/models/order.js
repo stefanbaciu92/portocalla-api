@@ -1,6 +1,7 @@
 import { query, queryOne, transaction } from '../db.js';
 import { HttpError, notFound } from '../lib/errors.js';
 import { baseModel, where } from './base.js';
+import { MAIN_IMAGE_ID } from './image.js';
 
 const base = baseModel('Orders', 'Order');
 
@@ -26,7 +27,7 @@ export const Order = {
     const order = await queryOne(`SELECT * FROM \`Orders\` ${filter.sql}`, filter.params);
     if (!order) throw notFound('Order');
     order.items = await query(
-      `SELECT oi.\`product_id\`, p.\`name\`, oi.\`quantity\`
+      `SELECT oi.\`product_id\`, p.\`name\`, oi.\`quantity\`, ${MAIN_IMAGE_ID}
        FROM \`Order_Items\` oi JOIN \`Products\` p ON p.\`id\` = oi.\`product_id\`
        WHERE oi.\`order_id\` = ? ORDER BY oi.\`id\``,
       [id],

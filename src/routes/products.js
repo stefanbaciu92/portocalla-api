@@ -1,6 +1,7 @@
 import express, { Router } from 'express';
 import { HttpError } from '../lib/errors.js';
 import { imageType } from '../lib/image-type.js';
+import { resizeImage } from '../lib/resize-image.js';
 import { isAdmin } from '../lib/roles.js';
 import * as schemas from '../lib/schemas.js';
 import { requireAdmin } from '../middleware/auth.js';
@@ -21,6 +22,11 @@ router.get('/:id', async (req, res) => {
 
 router.post('/', requireAdmin, async (req, res) => {
   res.status(201).json(await Product.create(schemas.productCreate.parse(req.body)));
+});
+
+router.put('/order', requireAdmin, async (req, res) => {
+  await Product.setOrder(schemas.productOrder.parse(req.body));
+  res.status(204).end();
 });
 
 router.patch('/:id', requireAdmin, async (req, res) => {
@@ -53,7 +59,8 @@ router.post(
       throw new HttpError(415, 'Send a JPEG, PNG, WebP or GIF file as the request body');
     }
     await Product.findById(id, { includeInactive: true });
-    res.status(201).json(await Image.create({ ...columns, product_id: id, blob: req.body }));
+    const blob = await resizeImage(req.body);
+    res.status(201).json(await Image.create({ ...columns, product_id: id, blob }));
   },
 );
 

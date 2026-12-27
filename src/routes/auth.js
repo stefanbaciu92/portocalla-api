@@ -4,6 +4,7 @@ import { HttpError } from '../lib/errors.js';
 import { checkPassword } from '../lib/passwords.js';
 import * as schemas from '../lib/schemas.js';
 import { createToken } from '../lib/tokens.js';
+import { requireUser } from '../middleware/auth.js';
 import { User } from '../models/user.js';
 
 const router = Router();
@@ -41,5 +42,11 @@ router.post('/login', loginLimiter, async (req, res) => {
 
 // Works for guests too, whose role is "guest"
 router.get('/me', (req, res) => res.json(User.toPublic(req.user)));
+
+// Users can fill in what is missing, and change their phone number and address
+router.patch('/me', requireUser, async (req, res) => {
+  const input = schemas.profileUpdate.parse(req.body);
+  res.json(User.toPublic(await User.updateProfile(req.user.id, input)));
+});
 
 export default router;

@@ -1,10 +1,13 @@
 import { query, queryOne } from '../db.js';
-import { notFound } from '../lib/errors.js';
+import { HttpError, notFound } from '../lib/errors.js';
 import { hashPassword } from '../lib/passwords.js';
 import { roleOf } from '../lib/roles.js';
 import { baseModel, where } from './base.js';
 
 const base = baseModel('Users', 'User');
+
+// Users can fill these in once. After that, only an admin can change them.
+const FILL_ONCE = ['first_name', 'last_name'];
 
 // Swaps a plain password for its hash, so that only the hash is ever stored
 async function toColumns({ password, ...columns }) {
@@ -53,5 +56,21 @@ export const User = {
     await base.update(id, await toColumns(input));
     return this.findById(id);
   },
+
+  // For users changing their own details. The check is part of the UPDATE, so
+  // that two requests at the same time cannot both fill in the same field.
+  async updateProfile(id, columns) {
+    const locked = FILL_ONCE.filter((field) => field in columns);
+    const filter = where(['`id` = ?', id], ...locked.map((field) => ['?? IS NULL', field]));
+    const { affectedRows } = await query(`UPDATE \`Users\` SET ? ${filter.sql}`, [
+      columns,
+      ...filter.params,
+    ]);
+    if (!affectedRows) {
+      throw new HttpError(409, 'Your name is already filled in and cannot be changed');
+    }
+    return this.findById(id);
+  },
+
   deactivate: (id) => base.deactivate(id),
 };

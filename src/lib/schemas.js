@@ -30,6 +30,7 @@ const user = z.strictObject({
   email,
   password: newPassword,
   phone_number: nullableText(20).optional(),
+  address: nullableText(500).optional(),
   is_Admin: flag.optional(),
   is_Active: flag.optional(),
 });
@@ -37,6 +38,18 @@ const user = z.strictObject({
 export const register = user.omit({ is_Admin: true, is_Active: true });
 export const userCreate = user;
 export const userUpdate = partial(user);
+
+// What users may send about themselves. The names can only be filled in while
+// they are empty, which User.updateProfile checks.
+const profileText = (max) => z.string().trim().min(1).max(max);
+export const profileUpdate = partial(
+  z.strictObject({
+    first_name: profileText(20),
+    last_name: profileText(20),
+    phone_number: profileText(20),
+    address: profileText(500),
+  }),
+);
 
 const category = z.strictObject({
   name: z.string().trim().min(1).max(255),
@@ -47,14 +60,22 @@ export const categoryUpdate = partial(category);
 
 const product = z.strictObject({
   name: z.string().trim().min(1).max(255),
+  description: nullableText(5000).optional(),
   price: z.number().min(0).max(99999999.99).multipleOf(0.01),
+  quantity: unsignedInt,
   category_id: unsignedInt.min(1),
-  order_number: unsignedInt.nullable().optional(),
-  order_number_by_category: unsignedInt.nullable().optional(),
   is_Active: flag.optional(),
 });
 export const productCreate = product;
 export const productUpdate = partial(product);
+// Every product in the shop, or in one category, in the order to show them
+export const productOrder = z.strictObject({
+  category_id: unsignedInt.min(1).optional(),
+  product_ids: z
+    .array(unsignedInt.min(1))
+    .min(1)
+    .refine((ids) => new Set(ids).size === ids.length, 'List each product once'),
+});
 
 const image = z.strictObject({
   order_number: unsignedInt.nullable().optional(),

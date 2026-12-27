@@ -1,5 +1,5 @@
 // WARNING: deletes everything in the database.
-// Drops it, runs database/init in order, then adds the users from database/seed.
+// Drops it, creates the tables from database/init, then adds the users from database/seed.
 import { existsSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
